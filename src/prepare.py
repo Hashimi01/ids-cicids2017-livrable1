@@ -3,7 +3,6 @@ Sortie : data/proc/*.npy + results/prepare.json"""
 import glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, pandas as pd
-from sklearn.model_selection import train_test_split
 from blocksplit import block_split
 
 SEED, BLOCK = 42, '5min'
@@ -47,7 +46,7 @@ print(X.shape, np.bincount(y), 'blocs', g.max() + 1, flush=True)
 # --- partition : blocs de 5 min entiers, stratifiee par sous-type (voir blocksplit.py)
 sub = meta.label.to_numpy(); codes, scode = np.unique(sub, return_inverse=True); NG, NL = g.max() + 1, len(codes)
 assign, crit = block_split(np.bincount(g * NL + scode, minlength=NG * NL).reshape(NG, NL), SEED)
-allidx = np.arange(len(y)); tr, va, te = (np.flatnonzero(assign[g] == k) for k in range(3))
+tr, va, te = (np.flatnonzero(assign[g] == k) for k in range(3))
 split = np.zeros(len(y), 'i1'); split[va] = 1; split[te] = 2      # 0 train, 1 validation, 2 test
 assert not (set(g[tr]) & set(g[te])) and not (set(g[va]) & set(g[te])) and not (set(g[tr]) & set(g[va]))
 rep['split'] = {'graine': SEED, 'critere': crit,
@@ -77,24 +76,14 @@ def scale(raw, fit):
     return out
 Z = scale(raw, split == 0); np.save('data/proc/X.npy', Z)
 
-# --- jumeaux : vecteurs de test identiques a un vecteur du train
-h = pd.util.hash_pandas_object(pd.DataFrame(np.nan_to_num(raw, nan=-9)), index=False).to_numpy()
-def twins(trm, tem): m = np.isin(h[tem], h[trm]); return {c: float(m[y[tem] == i].mean()) for i, c in enumerate(CLASSES)} | {'total': float(m.mean())}
-rep['jumeaux_blocs'] = twins(split != 2, split == 2)
-# --- partition aleatoire stratifiee (temoin, pour mesurer l'optimisme)
-rtr, rte = train_test_split(allidx, test_size=.2, stratify=y, random_state=SEED); rtr, rva = train_test_split(rtr, test_size=.2, stratify=y[rtr], random_state=SEED)
-rs = np.zeros(len(y), 'i1'); rs[rva] = 1; rs[rte] = 2
-rep['jumeaux_aleatoire'] = twins(rs != 2, rs == 2)
-np.save('data/proc/X_rand.npy', scale(raw, rs == 0))
-
 # --- sequences : flux du meme hote protege, dans le meme bloc, ordre par minute
 host = meta.host.astype('category').cat.codes.to_numpy(); minute = meta.minute.astype('int64').to_numpy()
 def order(tie):
     o = np.lexsort((tie, minute, g, host)); key = host[o].astype('i8') * (g.max() + 1) + g[o]
     st = np.r_[True, key[1:] != key[:-1]]; start = np.maximum.accumulate(np.where(st, np.arange(len(o)), 0))
     rank = np.empty(len(o), 'i8'); rank[o] = np.arange(len(o)); return o, rank, start
-for nm, tie in (('shuf', np.random.default_rng(SEED).permutation(len(y))), ('file', allidx)):
-    o, rank, start = order(tie); np.savez('data/proc/seq_%s.npz' % nm, o=o, rank=rank, start=start)
-np.savez('data/proc/meta.npz', y=y, g=g, split=split, rsplit=rs, sub=scode.astype('i1'), subnames=codes.astype('U40'), names=np.array(names))
+o, rank, start = order(np.random.default_rng(SEED).permutation(len(y)))      # ordre aleatoire dans la minute
+np.savez('data/proc/seq_shuf.npz', o=o, rank=rank, start=start)
+np.savez('data/proc/meta.npz', y=y, g=g, split=split, sub=scode.astype('i1'), subnames=codes.astype('U40'), names=np.array(names))
 json.dump(rep, open('results/prepare.json', 'w', encoding='utf8'), indent=1, ensure_ascii=False)
-print({k: rep[k] for k in ('constantes', 'dupliquees', 'jumeaux_blocs', 'jumeaux_aleatoire')}, len(names))
+print({k: rep[k] for k in ('constantes', 'dupliquees')}, len(names))
