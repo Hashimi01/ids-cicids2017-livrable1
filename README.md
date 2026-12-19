@@ -13,9 +13,9 @@ Conception d'un système de détection d'intrusions (IDS) supervisé sur CIC-IDS
 
 | | |
 |---|---|
-| **Étudiant** | Abdellahi Mohamed EL Hachmy (C-21454), projet réalisé en groupe |
+| **Étudiant** | Abdellahi Mohamed EL Hachmy (C-21454) |
 | **Établissement** | Université de Nouakchott, Faculté des Sciences et Techniques, Département Informatique |
-| **Module** | IA et Cybersécurité, projet de fin de semestre |
+| **Module** | IA et Cybersécurité, projet de fin de semestre (individuel) |
 | **Année universitaire** | 2026-2027 |
 
 ## Sommaire
